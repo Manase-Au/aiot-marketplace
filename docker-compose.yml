@@ -1,0 +1,20 @@
+# Local development infrastructure. NOT a production configuration.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: aiot
+      POSTGRES_PASSWORD: aiot_dev_password
+      POSTGRES_DB: aiot
+    ports: ["5433:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aiot"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  mailpit:          # catches all outgoing dev email: http://localhost:8025
+    image: axllent/mailpit
+    ports: ["1025:1025", "8025:8025"]
+volumes:
+  pgdata:

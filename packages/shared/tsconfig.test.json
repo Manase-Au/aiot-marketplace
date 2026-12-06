@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "Node16", "moduleResolution": "Node16", "outDir": ".test-build",
+    "strict": true, "esModuleInterop": true, "skipLibCheck": true, "types": ["node"], "rootDir": "."
+  },
+  "files": ["src/money.ts", "src/phone.ts", "src/jobs.ts", "src/quotation.ts", "src/ledger.ts", "test/ledger.test.ts", "test/money.test.ts", "test/phone.test.ts", "test/jobs.test.ts", "test/quotation.test.ts"]
+}

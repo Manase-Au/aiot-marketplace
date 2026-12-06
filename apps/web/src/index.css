@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply bg-white font-sans text-slate-body antialiased; }
+  h1, h2, h3, h4 { @apply font-display text-navy-900 tracking-tight; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-electric; outline-style: solid; }
+}
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-5 py-3 text-[0.95rem] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60; }
+  .btn-primary { @apply btn bg-electric text-white hover:bg-electric-600; }
+  .btn-dark { @apply btn bg-navy-900 text-white hover:bg-navy-800; }
+  .btn-light { @apply btn bg-white text-navy-900 hover:bg-mist; }
+  .btn-outline { @apply btn border border-line bg-white text-navy-900 hover:border-electric hover:text-electric; }
+  .input { @apply w-full rounded-lg border border-line bg-white px-3.5 py-2.5 text-[0.95rem] text-navy-900 placeholder:text-slate-400 focus:border-electric; }
+  .label { @apply mb-1.5 block text-sm font-semibold text-navy-900; }
+  .field-error { @apply mt-1.5 text-sm text-red-700; }
+  .container-x { @apply mx-auto w-full max-w-6xl px-5 sm:px-8; }
+}
+
+/* The hero's one orchestrated moment: the example job advances through its stages once on load. */
+@keyframes stage-on { from { background-color: #E4ECFF; color: #5B6B8C; } to { background-color: #1F5BFF; color: #fff; } }
+.stage { animation: stage-on 0.5s ease forwards; background-color: #E4ECFF; color: #5B6B8C; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .stage { animation: none; background-color: #1F5BFF; color: #fff; }
+}

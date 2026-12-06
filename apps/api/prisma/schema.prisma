@@ -1,0 +1,971 @@
+// A-IOT - Phase 1 schema (foundation). Later phases add jobs, quotations, payments, ledger, disputes, etc.
+// Timestamps are stored in UTC; the UI renders them in Africa/Nairobi.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleName {
+  CLIENT
+  ENGINEER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum AccountType {
+  INDIVIDUAL
+  BUSINESS
+}
+
+enum EngineerStatus {
+  PENDING_VERIFICATION
+  UNDER_REVIEW
+  VERIFIED
+  REJECTED
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum DocumentType {
+  NATIONAL_ID
+  PASSPORT
+  ACADEMIC_CERTIFICATE
+  PROFESSIONAL_CERTIFICATE
+  PROFESSIONAL_LICENCE
+  EXPERIENCE_DOCUMENT
+  PROFILE_PHOTO
+}
+
+enum TokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+  PHONE_OTP
+  PHONE_CHANGE
+}
+
+enum ContactTopic {
+  SUPPORT
+  CORPORATE
+  ENGINEER
+  OTHER
+}
+
+model Role {
+  id          String           @id @default(uuid())
+  name        RoleName         @unique
+  description String?
+  permissions RolePermission[]
+  users       User[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model Permission {
+  id          String           @id @default(uuid())
+  key         String           @unique
+  description String?
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model User {
+  id                String     @id @default(uuid())
+  email             String     @unique
+  phone             String     @unique
+  passwordHash      String
+  fullName          String
+  roleId            String
+  role              Role       @relation(fields: [roleId], references: [id])
+  status            UserStatus @default(ACTIVE)
+  emailVerifiedAt   DateTime?
+  phoneVerifiedAt   DateTime?
+  // TOTP secret, AES-256-GCM encrypted (see CryptoService). Mandatory for admin roles.
+  mfaSecretEnc      String?
+  mfaEnabled        Boolean    @default(false)
+  failedLoginCount  Int        @default(0)
+  lockedUntil       DateTime?
+  lastLoginAt       DateTime?
+  lastLoginIp       String?
+  termsVersion      String
+  consentAcceptedAt DateTime
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+  deletedAt         DateTime?
+
+  sessions       UserSession[]
+  tokens         VerificationToken[]
+  loginEvents    LoginEvent[]
+  clientProfile  ClientProfile?
+  engineer       EngineerProfile?   @relation("EngineerUser")
+  reviewedEngineers EngineerProfile[] @relation("EngineerReviewer")
+  auditLogs      AuditLog[]
+  jobs           ServiceRequest[]  @relation("JobClient")
+  reviewsWritten Review[]          @relation("ReviewAuthor")
+  disputesOpened Dispute[]         @relation("DisputeOpener")
+
+  @@index([roleId])
+  @@index([status])
+}
+
+model UserSession {
+  id               String    @id @default(uuid())
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokenHash String    @unique
+  userAgent        String?
+  ip               String?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      TokenType
+  tokenHash String
+  payload   String?
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, type])
+  @@index([tokenHash])
+}
+
+model LoginEvent {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  email     String
+  success   Boolean
+  reason    String?
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([email, createdAt])
+}
+
+model CorporateAccount {
+  id                 String          @id @default(uuid())
+  companyName        String
+  registrationNumber String?
+  kraPin             String?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  deletedAt          DateTime?
+  members            ClientProfile[]
+}
+
+model ClientProfile {
+  id                 String            @id @default(uuid())
+  userId             String            @unique
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountType        AccountType
+  corporateAccountId String?
+  corporateAccount   CorporateAccount? @relation(fields: [corporateAccountId], references: [id])
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@index([corporateAccountId])
+}
+
+model EngineerProfile {
+  id                    String         @id @default(uuid())
+  userId                String         @unique
+  user                  User           @relation("EngineerUser", fields: [userId], references: [id], onDelete: Cascade)
+  status                EngineerStatus @default(PENDING_VERIFICATION)
+  // National ID / passport number: AES-256-GCM encrypted at the application layer.
+  nationalIdEnc         String
+  nationalIdLast4       String
+  residentialLocation   String
+  emergencyContactName  String?
+  emergencyContactPhone String?
+  highestQualification  String
+  institution           String
+  yearsExperience       Int
+  previousEmployment    String?
+  references            Json           @default("[]")
+  county                String
+  subCounty             String
+  preferredLocations    String[]
+  maxTravelKm           Int
+  availabilityNote      String?
+  reviewNote            String?
+  reviewedById          String?
+  reviewedBy            User?          @relation("EngineerReviewer", fields: [reviewedById], references: [id])
+  reviewedAt            DateTime?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  deletedAt             DateTime?
+
+  qualifications  EngineerQualification[]
+  licences        EngineerLicense[]
+  documents       EngineerDocument[]
+  specialisations EngineerSpecialisation[]
+  assignments     JobAssignment[]
+  earnings        EngineerEarning[]
+  payouts         Payout[]
+  completions     CompletionReport[]
+  reviews         Review[]
+
+  @@index([status])
+  @@index([county, subCounty])
+}
+
+model EngineerQualification {
+  id          String          @id @default(uuid())
+  engineerId  String
+  engineer    EngineerProfile @relation(fields: [engineerId], references: [id], onDelete: Cascade)
+  title       String
+  institution String?
+  year        Int?
+  createdAt   DateTime        @default(now())
+
+  @@index([engineerId])
+}
+
+model EngineerLicense {
+  id            String          @id @default(uuid())
+  engineerId    String
+  engineer      EngineerProfile @relation(fields: [engineerId], references: [id], onDelete: Cascade)
+  body          String
+  licenceNumber String
+  createdAt     DateTime        @default(now())
+
+  @@index([engineerId])
+}
+
+model EngineerDocument {
+  id           String          @id @default(uuid())
+  engineerId   String
+  engineer     EngineerProfile @relation(fields: [engineerId], references: [id], onDelete: Cascade)
+  type         DocumentType
+  originalName String
+  storageKey   String          @unique
+  mimeType     String
+  sizeBytes    Int
+  sha256       String
+  scanStatus   String          @default("NOT_SCANNED")
+  createdAt    DateTime        @default(now())
+  deletedAt    DateTime?
+
+  @@index([engineerId, type])
+}
+
+model Specialisation {
+  id        String                   @id @default(uuid())
+  slug      String                   @unique
+  name      String
+  active    Boolean                  @default(true)
+  engineers EngineerSpecialisation[]
+}
+
+model EngineerSpecialisation {
+  engineerId       String
+  specialisationId String
+  engineer         EngineerProfile @relation(fields: [engineerId], references: [id], onDelete: Cascade)
+  specialisation   Specialisation  @relation(fields: [specialisationId], references: [id])
+
+  @@id([engineerId, specialisationId])
+}
+
+model ServiceCategory {
+  id            String               @id @default(uuid())
+  slug          String               @unique
+  name          String
+  description   String
+  sortOrder     Int                  @default(0)
+  active        Boolean              @default(true)
+  subcategories ServiceSubcategory[]
+  commissionRule CommissionRule?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+}
+
+model ServiceSubcategory {
+  id          String          @id @default(uuid())
+  categoryId  String
+  category    ServiceCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  slug        String
+  name        String
+  description String?
+  sortOrder   Int             @default(0)
+  active      Boolean         @default(true)
+  jobs        ServiceRequest[]
+
+  @@unique([categoryId, slug])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+  @@index([action, createdAt])
+}
+
+model SystemSetting {
+  key         String   @id
+  value       Json
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
+model ContactMessage {
+  id        String       @id @default(uuid())
+  name      String
+  email     String
+  phone     String?
+  topic     ContactTopic @default(SUPPORT)
+  message   String
+  ip        String?
+  createdAt DateTime     @default(now())
+}
+
+// ======================================================================= Phase 2: jobs, quotations, assignment
+
+enum JobStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_ASSESSMENT
+  AWAITING_QUOTATION
+  QUOTATION_ISSUED
+  AWAITING_CLIENT_APPROVAL
+  AWAITING_DEPOSIT
+  DEPOSIT_CONFIRMED
+  AWAITING_ENGINEER_ASSIGNMENT
+  ENGINEER_ASSIGNED
+  AWAITING_ENGINEER_ACCEPTANCE
+  ACCEPTED
+  EN_ROUTE
+  ENGINEER_ARRIVED
+  IN_PROGRESS
+  AWAITING_PARTS
+  WORK_COMPLETED
+  AWAITING_CLIENT_CONFIRMATION
+  AWAITING_FINAL_PAYMENT
+  PAYMENT_COMPLETED
+  CLOSED
+  CANCELLED
+  DISPUTED
+  REFUND_PENDING
+  REFUNDED
+}
+
+enum JobSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum QuotationKind {
+  INITIAL
+  VARIATION
+}
+
+enum QuotationStatus {
+  ISSUED
+  ACCEPTED
+  REJECTED
+  EXPIRED
+}
+
+enum QuoteItemKind {
+  LABOUR
+  DIAGNOSTIC
+  MATERIALS
+  EQUIPMENT
+  TRANSPORT
+  ADDITIONAL
+}
+
+enum AssignmentStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+/// One row per calendar year (Africa/Nairobi). Incremented atomically to give gap-free, unique job references.
+model JobCounter {
+  year      Int @id
+  lastValue Int
+}
+
+model ServiceRequest {
+  id             String             @id @default(uuid())
+  reference      String             @unique
+  clientId       String
+  client         User               @relation("JobClient", fields: [clientId], references: [id])
+  subcategoryId  String
+  subcategory    ServiceSubcategory @relation(fields: [subcategoryId], references: [id])
+  title          String
+  description    String
+  equipmentType  String
+  equipmentBrand String?
+  equipmentModel String?
+  severity       JobSeverity
+  isUrgent       Boolean            @default(false)
+  preferredDate  DateTime?          @db.Date
+  preferredTime  String?
+  county         String
+  subCounty      String
+  estate         String
+  buildingName   String?
+  physicalAddress String
+  latitude       Decimal?           @db.Decimal(9, 6)
+  longitude      Decimal?           @db.Decimal(9, 6)
+  contactName    String
+  contactPhone   String
+  status         JobStatus          @default(SUBMITTED)
+  cancelReason   String?
+  submittedAt    DateTime           @default(now())
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  deletedAt      DateTime?
+
+  history     JobStatusHistory[]
+  attachments JobAttachment[]
+  assignments JobAssignment[]
+  quotations  Quotation[]
+  payments    Payment[]
+  refunds     Refund[]
+  completion  CompletionReport?
+  earning     EngineerEarning?
+  disputes    Dispute[]
+  review      Review?
+  invoice     Invoice?
+
+  @@index([clientId, status])
+  @@index([status])
+  @@index([county, subCounty])
+  @@index([subcategoryId])
+}
+
+model JobStatusHistory {
+  id         String         @id @default(uuid())
+  jobId      String
+  job        ServiceRequest @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  fromStatus JobStatus?
+  toStatus   JobStatus
+  actorId    String?
+  actorRole  String
+  note       String?
+  createdAt  DateTime       @default(now())
+
+  @@index([jobId, createdAt])
+}
+
+model JobAttachment {
+  id           String         @id @default(uuid())
+  jobId        String
+  job          ServiceRequest @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  uploadedById String
+  originalName String
+  storageKey   String         @unique
+  mimeType     String
+  sizeBytes    Int
+  sha256       String
+  scanStatus   String         @default("NOT_SCANNED")
+  tag          AttachmentTag  @default(CLIENT_UPLOAD)
+  createdAt    DateTime       @default(now())
+  deletedAt    DateTime?
+
+  @@index([jobId])
+}
+
+/// At most one PENDING/ACCEPTED assignment per job is enforced in code inside a transaction
+/// and by the partial unique index added in the migration (see docs/SQL-NOTES.md).
+model JobAssignment {
+  id              String           @id @default(uuid())
+  jobId           String
+  job             ServiceRequest   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  engineerId      String
+  engineer        EngineerProfile  @relation(fields: [engineerId], references: [id])
+  status          AssignmentStatus @default(PENDING)
+  assignedById    String
+  assignedAt      DateTime         @default(now())
+  respondBy       DateTime
+  respondedAt     DateTime?
+  rejectionReason String?
+  cancelledAt     DateTime?
+  matchSnapshot   Json?
+  createdAt       DateTime         @default(now())
+
+  @@index([jobId, status])
+  @@index([engineerId, status])
+  @@index([status, respondBy])
+}
+
+/// Amounts are integer minor units (KSh cents) stored as BIGINT. An ACCEPTED quotation is immutable:
+/// no update endpoint exists, and a revision is always a new row with a higher version.
+model Quotation {
+  id            String          @id @default(uuid())
+  jobId         String
+  job           ServiceRequest  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  number        String          @unique
+  kind          QuotationKind
+  version       Int
+  status        QuotationStatus @default(ISSUED)
+  subtotalMinor BigInt
+  discountMinor BigInt          @default(0)
+  taxBps        Int             @default(0)
+  taxMinor      BigInt          @default(0)
+  roundingMinor BigInt          @default(0)
+  totalMinor    BigInt
+  depositBps    Int
+  depositMinor  BigInt
+  balanceMinor  BigInt
+  validUntil    DateTime
+  notes         String?
+  reason        String?
+  issuedById    String
+  issuedAt      DateTime        @default(now())
+  respondedAt   DateTime?
+  decisionNote  String?
+  createdAt     DateTime        @default(now())
+
+  items          QuotationItem[]
+  clarifications QuotationClarification[]
+
+  @@index([jobId, kind, status])
+}
+
+model QuotationItem {
+  id             String        @id @default(uuid())
+  quotationId    String
+  quotation      Quotation     @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  kind           QuoteItemKind
+  description    String
+  quantity       Int
+  unitPriceMinor BigInt
+  lineTotalMinor BigInt
+  sortOrder      Int           @default(0)
+
+  @@index([quotationId])
+}
+
+model QuotationClarification {
+  id          String    @id @default(uuid())
+  quotationId String
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  authorId    String
+  authorRole  String
+  message     String
+  createdAt   DateTime  @default(now())
+
+  @@index([quotationId, createdAt])
+}
+
+// ======================================================================= Phase 3: payments, ledger, earnings, refunds
+
+enum AttachmentTag {
+  CLIENT_UPLOAD
+  BEFORE
+  AFTER
+  OTHER
+}
+
+enum PaymentPurpose {
+  DEPOSIT
+  FINAL
+}
+
+enum PaymentMethod {
+  MPESA
+}
+
+enum PaymentStatus {
+  INITIATED
+  SUCCEEDED
+  FAILED
+  CANCELLED
+  TIMED_OUT
+}
+
+enum ReconciliationStatus {
+  UNRECONCILED
+  RECONCILED
+  MISMATCH
+}
+
+enum CallbackKind {
+  STK
+  REVERSAL_RESULT
+  B2C_RESULT
+}
+
+enum RefundStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum PayoutStatus {
+  PENDING_APPROVAL
+  APPROVED
+  PROCESSING
+  PAID
+  FAILED
+  CANCELLED
+}
+
+enum EarningStatus {
+  PENDING_PAYOUT
+  IN_PAYOUT
+  PAID
+}
+
+enum LedgerAccount {
+  PROVIDER_CLEARING
+  CUSTOMER_FUNDS
+  AIOT_REVENUE
+  ENGINEER_PAYABLE
+  PROVIDER_FEES
+}
+
+enum LedgerDirection {
+  DEBIT
+  CREDIT
+}
+
+enum LedgerType {
+  CUSTOMER_PAYMENT
+  REVENUE_RECOGNISED
+  REFUND
+  SETTLED_REFUND
+  PAYOUT
+  PROVIDER_FEE
+}
+
+/// A customer payment attempt. Only a provider-verified result can move it to SUCCEEDED; the browser is never trusted.
+model Payment {
+  id                   String               @id @default(uuid())
+  jobId                String
+  job                  ServiceRequest       @relation(fields: [jobId], references: [id])
+  purpose              PaymentPurpose
+  method               PaymentMethod        @default(MPESA)
+  provider             String
+  status               PaymentStatus        @default(INITIATED)
+  amountMinor          BigInt
+  phone                String
+  merchantRequestId    String?
+  checkoutRequestId    String?              @unique
+  receiptNumber        String?              @unique
+  resultCode           String?
+  resultDesc           String?
+  reconciliation       ReconciliationStatus @default(UNRECONCILED)
+  providerMeta         Json?
+  createdById          String
+  expiresAt            DateTime
+  completedAt          DateTime?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  callbacks PaymentCallback[]
+  refunds   Refund[]
+
+  @@index([jobId, purpose, status])
+  @@index([status, createdAt])
+}
+
+/// Every callback received is stored verbatim. `dedupeKey` (hash of kind + body) makes exact duplicates a no-op.
+model PaymentCallback {
+  id          String       @id @default(uuid())
+  kind        CallbackKind
+  dedupeKey   String       @unique
+  paymentId   String?
+  payment     Payment?     @relation(fields: [paymentId], references: [id])
+  raw         Json
+  outcome     String?
+  receivedAt  DateTime     @default(now())
+  processedAt DateTime?
+
+  @@index([paymentId])
+}
+
+/// Append-only. Entries sharing a postingId must balance (enforced in code and by isBalanced()).
+model LedgerEntry {
+  id          String          @id @default(uuid())
+  postingId   String
+  type        LedgerType
+  account     LedgerAccount
+  direction   LedgerDirection
+  amountMinor BigInt
+  jobId       String?
+  paymentId   String?
+  refundId    String?
+  payoutId    String?
+  engineerId  String?
+  memo        String?
+  createdAt   DateTime        @default(now())
+
+  @@index([postingId])
+  @@index([jobId])
+  @@index([account, createdAt])
+}
+
+model CommissionRule {
+  id            String          @id @default(uuid())
+  categoryId    String          @unique
+  category      ServiceCategory @relation(fields: [categoryId], references: [id])
+  commissionBps Int
+  active        Boolean         @default(true)
+  updatedById   String?
+  updatedAt     DateTime        @updatedAt
+}
+
+model CompletionReport {
+  id            String          @id @default(uuid())
+  jobId         String          @unique
+  job           ServiceRequest  @relation(fields: [jobId], references: [id])
+  engineerId    String
+  engineer      EngineerProfile @relation(fields: [engineerId], references: [id])
+  workSummary   String
+  diagnosis     String
+  workPerformed String
+  materialsUsed String?
+  notes         String?
+  completedAt   DateTime
+  createdAt     DateTime        @default(now())
+}
+
+/// Created once, when the job is fully paid. The commission rate in force at that moment is snapshotted.
+model EngineerEarning {
+  id               String          @id @default(uuid())
+  jobId            String          @unique
+  job              ServiceRequest  @relation(fields: [jobId], references: [id])
+  engineerId       String
+  engineer         EngineerProfile @relation(fields: [engineerId], references: [id])
+  grossMinor       BigInt
+  commissionBps    Int
+  commissionMinor  BigInt
+  providerFeeMinor BigInt          @default(0)
+  netMinor         BigInt
+  status           EarningStatus   @default(PENDING_PAYOUT)
+  payoutId         String?
+  payout           Payout?         @relation(fields: [payoutId], references: [id])
+  createdAt        DateTime        @default(now())
+
+  @@index([engineerId, status])
+}
+
+model Payout {
+  id                   String          @id @default(uuid())
+  engineerId           String
+  engineer             EngineerProfile @relation(fields: [engineerId], references: [id])
+  status               PayoutStatus    @default(PENDING_APPROVAL)
+  amountMinor          BigInt
+  phone                String
+  requestedById        String
+  approvedById         String?
+  providerConversation String?
+  providerOriginator   String?          @unique
+  receiptNumber        String?          @unique
+  failureReason        String?
+  paidAt               DateTime?
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  earnings EngineerEarning[]
+
+  @@index([engineerId, status])
+}
+
+model Refund {
+  id                 String         @id @default(uuid())
+  jobId              String
+  job                ServiceRequest @relation(fields: [jobId], references: [id])
+  paymentId          String
+  payment            Payment        @relation(fields: [paymentId], references: [id])
+  disputeId          String?
+  dispute            Dispute?       @relation(fields: [disputeId], references: [id])
+  amountMinor        BigInt
+  reason             String
+  status             RefundStatus   @default(REQUESTED)
+  requestedById      String
+  decidedById        String?
+  decisionNote       String?
+  providerOriginator String?        @unique
+  providerReference  String?
+  failureReason      String?
+  completedAt        DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  @@index([jobId])
+  @@index([paymentId, status])
+}
+
+// ======================================================================= Phase 4: disputes, reviews, invoices
+
+enum DisputeCategory {
+  ENGINEER_NO_SHOW
+  INCOMPLETE_WORK
+  POOR_WORKMANSHIP
+  INCORRECT_DIAGNOSIS
+  EQUIPMENT_DAMAGE
+  UNAPPROVED_CHARGES
+  MISCONDUCT
+  OTHER
+}
+
+enum DisputeStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  APPEALED
+  CLOSED
+}
+
+enum DisputeDecision {
+  DISMISSED
+  REWORK
+  REFUND_FULL
+  REFUND_PARTIAL
+}
+
+enum ReviewStatus {
+  VISIBLE
+  REPORTED
+  HIDDEN
+}
+
+model Dispute {
+  id                String          @id @default(uuid())
+  jobId             String
+  job               ServiceRequest  @relation(fields: [jobId], references: [id])
+  openedById        String
+  openedBy          User            @relation("DisputeOpener", fields: [openedById], references: [id])
+  category          DisputeCategory
+  description       String
+  jobStatusAtOpen   JobStatus
+  status            DisputeStatus   @default(OPEN)
+  decision          DisputeDecision?
+  decisionNote      String?
+  refundAmountMinor BigInt?
+  decidedById       String?
+  decidedAt         DateTime?
+  appealedAt        DateTime?
+  appealNote        String?
+  finalDecision     Boolean         @default(false)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  evidence DisputeEvidence[]
+  messages DisputeMessage[]
+  refunds  Refund[]
+
+  @@index([jobId])
+  @@index([status, createdAt])
+}
+
+model DisputeEvidence {
+  id           String   @id @default(uuid())
+  disputeId    String
+  dispute      Dispute  @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+  uploadedById String
+  uploaderRole String
+  originalName String
+  storageKey   String   @unique
+  mimeType     String
+  sizeBytes    Int
+  sha256       String
+  scanStatus   String   @default("NOT_SCANNED")
+  createdAt    DateTime @default(now())
+
+  @@index([disputeId])
+}
+
+/// `internal` messages are administrator investigation notes and are never shown to the client or the engineer.
+model DisputeMessage {
+  id         String   @id @default(uuid())
+  disputeId  String
+  dispute    Dispute  @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+  authorId   String
+  authorRole String
+  body       String
+  internal   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([disputeId, createdAt])
+}
+
+/// One review per job (unique jobId), written only by the client who booked it, only after the job is paid in full.
+/// There is deliberately no edit endpoint; moderation can only hide or restore.
+model Review {
+  id              String          @id @default(uuid())
+  jobId           String          @unique
+  job             ServiceRequest  @relation(fields: [jobId], references: [id])
+  clientId        String
+  client          User            @relation("ReviewAuthor", fields: [clientId], references: [id])
+  engineerId      String
+  engineer        EngineerProfile @relation(fields: [engineerId], references: [id])
+  technical       Int
+  professionalism Int
+  punctuality     Int
+  communication   Int
+  overall         Int
+  comment         String?
+  status          ReviewStatus    @default(VISIBLE)
+  reportReason    String?
+  moderationNote  String?
+  moderatedById   String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([engineerId, status])
+}
+
+model InvoiceCounter {
+  year      Int @id
+  lastValue Int
+}
+
+model Invoice {
+  id          String         @id @default(uuid())
+  number      String         @unique
+  jobId       String         @unique
+  job         ServiceRequest @relation(fields: [jobId], references: [id])
+  clientId    String
+  totalMinor  BigInt
+  issuedAt    DateTime       @default(now())
+}

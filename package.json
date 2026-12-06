@@ -1,0 +1,32 @@
+{
+  "name": "aiot",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A-IOT Technologies Limited - technical services marketplace (Phase 1: foundation)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "build:shared": "npm run build -w @aiot/shared",
+    "dev:api": "npm run build:shared && npm run start:dev -w @aiot/api",
+    "dev:web": "npm run dev -w @aiot/web",
+    "db:migrate": "npm run prisma:migrate -w @aiot/api",
+    "db:seed": "npm run prisma:seed -w @aiot/api",
+    "build": "npm run build:shared && npm run build -w @aiot/api && npm run build -w @aiot/web",
+    "test": "npm run test -w @aiot/shared && npm run test -w @aiot/api",
+    "test:e2e": "npm run test:e2e -w @aiot/api"
+  },
+  "allowScripts": {
+    "argon2@0.41.1": true,
+    "prisma@5.22.0": true,
+    "@prisma/client@5.22.0": true,
+    "@prisma/engines@5.22.0": true,
+    "esbuild@0.21.5": true
+  }
+}
