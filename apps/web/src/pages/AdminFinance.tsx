@@ -112,7 +112,7 @@ function Payouts({ act, sandbox, isSuper }: { act: Act; sandbox: boolean; isSupe
     <div className="space-y-6">
       <section><h2 className="text-lg font-bold">Owed to engineers</h2>
         {owed.length === 0 ? <p className="mt-2 rounded-xl2 border border-line bg-white p-5 text-sm">Nothing is waiting for payout.</p> : (
-          <ul className="mt-2 divide-y divide-line rounded-xl2 border border-line bg-white text-sm">{owed.map((o) => <li key={o.engineerId} className="flex flex-wrap items-center justify-between gap-3 p-4"><span><strong className="text-navy-900">{o.fullName}</strong> • {o.jobs} job{o.jobs === 1 ? '' : 's'} • {ksh(o.owedMinor)}{!o.phoneVerified && <span className="ml-2 text-red-800">phone not verified</span>}</span>
+          <ul className="mt-2 divide-y divide-line rounded-xl2 border border-line bg-white text-sm">{owed.map((o) => <li key={o.engineerId} className="flex flex-wrap items-center justify-between gap-3 p-4"><span><strong className="text-navy-900">{o.fullName}</strong> • {o.jobs} job{o.jobs === 1 ? '' : 's'} • {ksh(o.owedMinor)}</span>
             <button className="btn-primary !py-1.5" onClick={() => act(() => api.post('/admin/payouts', { engineerId: o.engineerId }), 'Payout requested. A second person must approve it.', load)}>Request payout</button></li>)}</ul>)}</section>
       <section><h2 className="text-lg font-bold">Payouts</h2>
         <div className="mt-2 space-y-3">{rows.length === 0 && <p className="rounded-xl2 border border-line bg-white p-5 text-sm">No payouts yet.</p>}

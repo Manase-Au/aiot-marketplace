@@ -31,7 +31,6 @@ export class PayoutsService {
   async create(adminId: string, engineerId: string) {
     const engineer = await this.prisma.engineerProfile.findFirst({ where: { id: engineerId, status: 'VERIFIED', deletedAt: null, user: { status: 'ACTIVE' } }, include: { user: true } });
     if (!engineer) throw new BadRequestException('Payouts go only to verified, active engineers.');
-    if (!engineer.user.phoneVerifiedAt) throw new BadRequestException('The engineer must verify their phone number before they can be paid to it.');
     const payout = await this.prisma.$transaction(async (tx) => {
       const earnings = await tx.engineerEarning.findMany({ where: { engineerId, status: 'PENDING_PAYOUT', netMinor: { gt: 0 }, job: { status: { notIn: ['DISPUTED', 'REFUND_PENDING'] as never[] }, refunds: { none: { status: { in: ['REQUESTED', 'APPROVED', 'PROCESSING'] as never[] } } } } } });
       const total = earnings.reduce((s, e) => s + e.netMinor, 0n);
