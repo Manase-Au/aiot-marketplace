@@ -25,7 +25,7 @@ interface Line { kind: string; description: string; quantity: string; unitPrice:
 const blank: Line = { kind: 'LABOUR', description: '', quantity: '1', unitPrice: '' };
 
 
-const MANUAL: { to: string; label: string; done: string; danger?: boolean; confirm?: string }[] = [
+const MANUAL: { to: JobStatus; label: string; done: string; danger?: boolean; confirm?: string }[] = [
   { to: 'UNDER_ASSESSMENT', label: 'Start assessment', done: 'Assessment started.' },
   { to: 'AWAITING_QUOTATION', label: 'Ready for quotation', done: 'Ready for a quotation.' },
   { to: 'IN_PROGRESS', label: 'Return to work (dispute resolved)', done: 'Job returned to the engineer.' },
