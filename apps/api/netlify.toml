@@ -1,0 +1,16 @@
+# Netlify settings for the A-IOT website (the API is hosted elsewhere; see apps/web/public/_redirects).
+[build]
+  command = "npm run build:shared && npm run build -w @aiot/web"
+  publish = "apps/web/dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # The site calls "/api/v1/..." on its own address; _redirects forwards that to the real API.
+  VITE_API_URL = "/api/v1"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"

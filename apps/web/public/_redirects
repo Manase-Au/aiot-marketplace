@@ -1,0 +1,6 @@
+# Netlify proxy rules (first match wins).
+# 1) Send /api/... to the API server, so the browser only ever talks to this site (cookies stay first-party).
+# 2) Every other address opens the single-page app.
+# EDIT THE FIRST LINE: replace aiot-api.onrender.com with your real API address, without a trailing slash.
+/api/*  https://aiot-api.onrender.com/api/:splat  200
+/*  /index.html  200
