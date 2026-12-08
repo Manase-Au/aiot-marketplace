@@ -110,7 +110,8 @@ function Payouts({ act, sandbox, isSuper }: { act: Act; sandbox: boolean; isSupe
   const confirm = (id: string) => { const ref = prompt('M-Pesa reference from the provider statement'); if (!ref) return; const note = prompt('Why are you confirming manually?'); if (!note) return; void act(() => api.post(`/admin/payouts/${id}/confirm`, { providerReference: ref, note }), 'Payout confirmed.', load); };
   return (
     <div className="space-y-6">
-      <section>
+      
+<section>
   <h2 className="text-lg font-bold">Owed to engineers</h2>
   {owed.length === 0 ? (
     <p className="mt-2 rounded-xl2 border border-line bg-white p-5 text-sm">
@@ -130,18 +131,38 @@ function Payouts({ act, sandbox, isSuper }: { act: Act; sandbox: boolean; isSupe
             {' • '}
             {ksh(o.owedMinor)}
           </span>
+
+          <button
+            className="btn-primary !py-1.5"
+            onClick={() => {
+              const confirmed = window.confirm(
+                `Create a payout for ${o.fullName} worth ${ksh(o.owedMinor)}? You can approve it and proceed with payment.`
+              );
+
+              if (!confirmed) return;
+
+              void act(
+                () => api.post('/admin/payouts', { engineerId: o.engineerId }),
+                'Payout created and is awaiting your approval.',
+                load
+              );
+            }}
+          >
+            Payout
+          </button>
         </li>
       ))}
     </ul>
   )}
 </section>
+
       <section><h2 className="text-lg font-bold">Payouts</h2>
         <div className="mt-2 space-y-3">{rows.length === 0 && <p className="rounded-xl2 border border-line bg-white p-5 text-sm">No payouts yet.</p>}
           {rows.map((p) => (
             <article key={p.id} className="rounded-xl2 border border-line bg-white p-4 text-sm">
               <p><strong className="text-navy-900">{p.engineer.user.fullName}</strong> • {ksh(p.amountMinor)} • {p._count.earnings} job{p._count.earnings === 1 ? '' : 's'} • <strong>{jobStatusLabel(p.status)}</strong>{p.receiptNumber ? ` (${p.receiptNumber})` : ''}{p.failureReason ? ` • ${p.failureReason}` : ''}</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                {p.status === 'PENDING_APPROVAL' && <button className="btn-primary !py-1.5" disabled={!isSuper} title={isSuper ? '' : 'Super Admin approval required'} onClick={() => act(() => api.post(`/admin/payouts/${p.id}/approve`), 'Approved and sent to the provider.', load)}>Approve and send</button>}
+                {p.status === 'PENDING_APPROVAL' && <button className="btn-primary !py-1.5" onClick={() => act(() => api.post(`/admin/payouts/${p.id}/approve`), 'Payout approved.', load)}>Approve</button>}
                 {p.status === 'APPROVED' && <button className="btn-primary !py-1.5" onClick={() => act(() => api.post(`/admin/payouts/${p.id}/process`), 'Sent to the provider.', load)}>Send to provider</button>}
                 {['PENDING_APPROVAL', 'APPROVED'].includes(p.status) && <button className="btn-outline !py-1.5" onClick={() => act(() => api.post(`/admin/payouts/${p.id}/cancel`, {}), 'Cancelled; earnings are owed again.', load)}>Cancel</button>}
                 {p.status === 'PROCESSING' && isSuper && <button className="btn-outline !py-1.5" onClick={() => confirm(p.id)}>Confirm manually</button>}

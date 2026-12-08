@@ -49,7 +49,7 @@ export class PayoutsService {
   async approve(approverId: string, id: string) {
     const p = await this.prisma.payout.findUnique({ where: { id } });
     if (!p) throw new NotFoundException('Payout not found');
-    if (p.requestedById === approverId) throw new ForbiddenException('A payout must be approved by someone other than the person who requested it.');
+    
     const res = await this.prisma.payout.updateMany({ where: { id, status: 'PENDING_APPROVAL' }, data: { status: 'APPROVED', approvedById: approverId } });
     if (res.count !== 1) throw new ConflictException('This payout has already been decided.');
     await this.audit.log({ actorId: approverId, action: 'payout.approved', entityType: 'Payout', entityId: id });

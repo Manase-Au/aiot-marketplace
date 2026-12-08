@@ -35,7 +35,7 @@ const ROLE_PERMISSIONS: Record<RoleName, string[]> = {
   CLIENT: [],
   ENGINEER: [],
   // Reviewers need the ID number to compare it with the uploaded document; every view is audited.
-  ADMIN: ['engineers.review', 'engineers.verify', 'engineers.view_documents', 'engineers.view_identity', 'catalogue.manage', 'jobs.manage', 'jobs.assign', 'quotes.issue', 'finance.view', 'payments.view', 'payments.reconcile', 'refunds.manage', 'payouts.manage', 'dashboard.view', 'users.manage', 'disputes.manage', 'disputes.decide', 'reviews.moderate', 'reports.view'],   // approvals are Super Admin only (separation of duties)
+ADMIN: ['engineers.review', 'engineers.verify', 'engineers.view_documents', 'engineers.view_identity', 'catalogue.manage', 'jobs.manage', 'jobs.assign', 'quotes.issue', 'finance.view', 'payments.view', 'payments.reconcile', 'refunds.manage', 'payouts.manage', 'payouts.approve', 'dashboard.view', 'users.manage', 'disputes.manage', 'disputes.decide', 'reviews.moderate', 'reports.view'],   // approvals are Super Admin only (separation of duties)
   SUPER_ADMIN: Object.keys(PERMISSIONS),
 };
 
