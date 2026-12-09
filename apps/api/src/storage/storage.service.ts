@@ -160,8 +160,8 @@ export class StorageService {
           new PutObjectCommand({
             Bucket: this.bucket,
             Key: objectKey,
-            Body: file.buffer,
-            ContentLength: file.size,
+           Body: file.buffer,
+ContentLength: file.buffer.length,
             ContentType: type.mime,
             ServerSideEncryption: 'AES256',
           }),
