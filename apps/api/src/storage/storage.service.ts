@@ -107,16 +107,18 @@ export class StorageService {
     this.bucket = config.B2_BUCKET;
 
     this.s3 = configured
-      ? new S3Client({
-          endpoint: config.B2_ENDPOINT,
-          region: config.B2_REGION,
-          forcePathStyle: true,
-          credentials: {
-            accessKeyId: config.B2_KEY_ID!,
-            secretAccessKey: config.B2_APPLICATION_KEY!,
-          },
-        })
-      : null;
+  ? new S3Client({
+      endpoint: config.B2_ENDPOINT,
+      region: config.B2_REGION,
+      forcePathStyle: true,
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED',
+      credentials: {
+        accessKeyId: config.B2_KEY_ID!,
+        secretAccessKey: config.B2_APPLICATION_KEY!,
+      },
+    })
+  : null;
   }
 
   async save(
