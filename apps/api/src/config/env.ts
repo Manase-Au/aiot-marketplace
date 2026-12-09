@@ -18,8 +18,14 @@ const schema = z.object({
   CONTACT_NOTIFY_EMAIL: z.string().optional(),
   SMS_DRIVER: z.enum(['log']).default('log'),
   UPLOAD_DIR: z.string().default('./uploads'),
-  MAX_UPLOAD_MB: z.coerce.number().default(10),
+MAX_UPLOAD_MB: z.coerce.number().default(10),
 
+// Backblaze B2 cloud storage
+B2_ENDPOINT: z.string().url().optional(),
+B2_REGION: z.string().optional(),
+B2_BUCKET: z.string().optional(),
+B2_KEY_ID: z.string().optional(),
+B2_APPLICATION_KEY: z.string().optional(),
   // ---- payments ----
   // 'sandbox' is a clearly-labelled local simulator that is REFUSED in production. 'daraja' talks to Safaricom.
   PAYMENTS_PROVIDER: z.enum(['sandbox', 'daraja']).default('sandbox'),
