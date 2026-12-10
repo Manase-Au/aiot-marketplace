@@ -34,7 +34,7 @@ const ctxOf = (req: Request): RequestCtx => ({
   userAgent: req.headers['user-agent'],
 });
 
-// Cross-site cookie configuration for the Netlify frontend and Render API.
+// Cross-site cookie configuration for Netlify frontend and Render API.
 const refreshCookieOptions = {
   httpOnly: true,
   secure: true,
@@ -114,8 +114,16 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
+    // Safe diagnostic: never log the actual refresh token.
+    console.log(
+      '[AUTH REFRESH] Cookie received:',
+      Boolean(req.cookies?.[COOKIE]),
+    );
+
     const s = await this.auth.refresh(req.cookies?.[COOKIE], ctxOf(req));
+
     setRefreshCookie(res, s);
+
     return { accessToken: s.accessToken };
   }
 
@@ -228,7 +236,9 @@ export class AuthController {
     @Req() req: Request,
   ) {
     await this.auth.forgotPassword(body.email, ctxOf(req));
-    return { message: 'If an account exists for that email, a reset link is on its way.' };
+    return {
+      message: 'If an account exists for that email, a reset link is on its way.',
+    };
   }
 
   @Public()
